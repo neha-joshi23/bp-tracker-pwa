@@ -35,7 +35,7 @@ let stopRead = null;
 let stopMembers = null;
 let records = [];
 
-// Show messages
+// Toast messages
 function say(message) {
   $("toast").textContent = message;
   $("toast").classList.add("show");
@@ -47,7 +47,7 @@ function say(message) {
   }, 3000);
 }
 
-// Handle errors
+// Error messages
 function err(e) {
   console.error(e);
 
@@ -55,16 +55,17 @@ function err(e) {
     "auth/invalid-credential": "Email or password is incorrect.",
     "auth/email-already-in-use": "This email already has an account.",
     "auth/weak-password": "Use at least 8 characters.",
+    "auth/unauthorized-domain": "This website is not authorised in Firebase.",
     "permission-denied": "Access denied. Check sharing permissions."
   };
 
   say(messages[e.code] || e.message || "Something went wrong.");
 }
 
-// BP category
+// BP category (informational only)
 function category(s, d) {
   if (s >= 180 || d >= 120) {
-    return ["Severely high — recheck and seek urgent guidance", "red"];
+    return ["Very high reading — repeat and seek urgent guidance", "red"];
   }
 
   if (s >= 140 || d >= 90) {
@@ -109,7 +110,7 @@ function esc(x) {
   }[c]));
 }
 
-// Find the owner's profile for a viewer
+// Find owner profile for a viewer
 async function ownerFor(uid) {
   const shared = await getDocs(
     collection(db, "users", uid, "sharedWithMe")
@@ -132,7 +133,7 @@ async function ownerFor(uid) {
   throw Error("No shared BP profile found.");
 }
 
-// Draw readings, history and chart
+// Draw dashboard and history
 function draw(snap) {
   records = snap.docs
     .map(x => ({ id: x.id, ...x.data() }))
@@ -145,53 +146,51 @@ function draw(snap) {
 
   $("sys-now").textContent = r?.systolic ?? "—";
   $("dia-now").textContent = r?.diastolic ?? "—";
-  $("pulse-now").textContent = r?.pulse ?? "—";
 
   if (r) {
     const c = category(r.systolic, r.diastolic);
 
     $("status").className = "status " + c[1];
-
-    // FIXED: the original string was split across two lines.
     $("status").textContent =
-      c[0] + ". A reading category is not a diagnosis.";
+      c[0] + ". This category is informational, not a diagnosis.";
+
+    $("last-updated").textContent =
+      "Last recorded: " + dateText(r.createdAt);
   } else {
     $("status").className = "status";
     $("status").textContent =
       "No reading yet. Add your first reading below.";
+
+    $("last-updated").textContent = "No reading recorded yet";
   }
 
-  // Reading history
+  // History list
   $("history").innerHTML = records.length
     ? records.map(r => {
         const c = category(r.systolic, r.diastolic);
 
+        const tag = c[1] === "green"
+          ? "Usual range"
+          : c[1] === "amber"
+            ? "Review"
+            : "High";
+
         return `
           <div class="history-row">
             <div>
-              <b>${r.systolic}/${r.diastolic} mmHg</b>
-              ${r.pulse ? ` · ${r.pulse} BPM` : ""}
+              <b>${r.systolic}/${r.diastolic} <small>mmHg</small></b>
               <small>
                 ${dateText(r.createdAt)}
                 ${r.note ? " · " + esc(r.note) : ""}
               </small>
             </div>
-
-            <span class="tag">
-              ${
-                c[1] === "green"
-                  ? "Usual range"
-                  : c[1] === "amber"
-                    ? "Review"
-                    : "High"
-              }
-            </span>
+            <span class="tag">${tag}</span>
           </div>
         `;
       }).join("")
-    : "No readings yet.";
+    : "No readings yet. Your saved readings will appear here.";
 
-  // Recent readings chart
+  // Trend chart: last 7 readings
   const recent = records.slice(0, 7).reverse();
 
   $("trend").innerHTML = recent.length
@@ -199,17 +198,14 @@ function draw(snap) {
         <div class="trend-col">
           <div class="trend-bars">
             <i class="bar s"
-              style="height:${Math.max(5, r.systolic / 2)}px">
+              style="height:${Math.max(5, Math.min(70, r.systolic / 2))}px">
             </i>
-
             <i class="bar d"
-              style="height:${Math.max(5, r.diastolic / 2)}px">
+              style="height:${Math.max(5, Math.min(70, r.diastolic / 2))}px">
             </i>
           </div>
-
           ${r.systolic}/${r.diastolic}
           <br>
-
           ${
             r.createdAt?.toDate?.().toLocaleDateString([], {
               day: "numeric",
@@ -221,7 +217,7 @@ function draw(snap) {
     : "Your chart will appear here after you add readings.";
 }
 
-// Open the application after login
+// Open app after authentication
 async function openApp(u) {
   user = u;
 
@@ -235,11 +231,9 @@ async function openApp(u) {
     isOwner = ownerId === u.uid;
 
     const prof = await getDoc(doc(db, "users", ownerId));
-
     const name = prof.data()?.displayName || "Amar";
 
-    $("greeting").textContent = `Hii! ${name} 👋`;
-
+    $("greeting").textContent = `Hello, ${name}! 👋`;
     $("sharing").hidden = !isOwner;
 
     if (stopRead) stopRead();
@@ -262,9 +256,9 @@ async function openApp(u) {
           $("members").innerHTML = snap.docs.map(x => `
             <div class="history-row">
               <span>${esc(x.id)}</span>
-              <button class="secondary revoke"
+              <button type="button" class="secondary-btn revoke"
                 data-id="${esc(x.id)}">
-                Remove
+                Remove access
               </button>
             </div>
           `).join("");
@@ -276,7 +270,7 @@ async function openApp(u) {
         err
       );
     } else {
-      $("members").innerHTML = "Read-only access enabled.";
+      $("members").textContent = "Read-only access is enabled.";
     }
 
   } catch (e) {
@@ -310,17 +304,15 @@ $("login-tab").onclick = () => {
 
   $("login-tab").classList.add("active");
   $("signup-tab").classList.remove("active");
-
   $("auth-submit").textContent = "Sign in";
 };
 
-// Create account tab
+// Signup tab
 $("signup-tab").onclick = () => {
   mode = "signup";
 
   $("signup-tab").classList.add("active");
   $("login-tab").classList.remove("active");
-
   $("auth-submit").textContent = "Create account";
 };
 
@@ -346,11 +338,7 @@ $("auth-form").onsubmit = async e => {
       });
 
     } else {
-      await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
+      await signInWithEmailAndPassword(auth, email, password);
     }
 
   } catch (e) {
@@ -358,45 +346,26 @@ $("auth-form").onsubmit = async e => {
   }
 };
 
-// Save BP reading
+// Save BP reading — no pulse field
 $("reading-form").onsubmit = async e => {
   e.preventDefault();
 
   if (!isOwner) {
-    return say("Only Amar can add readings.");
+    return say("Only the account owner can add readings.");
   }
 
   const s = Number($("systolic").value);
   const d = Number($("diastolic").value);
 
-  const p = $("pulse").value.trim()
-    ? Number($("pulse").value)
-    : null;
-
   if (!Number.isInteger(s) || s < 50 || s > 300) {
-    return say("Enter systolic from 50 to 300.");
+    return say("Enter a systolic value between 50 and 300.");
   }
 
-  if (
-    !Number.isInteger(d) ||
-    d < 30 ||
-    d > 200 ||
-    d >= s
-  ) {
-    return say(
-      "Check the diastolic value; it must be 30–200 and lower than systolic."
-    );
-  }
-
-  if (
-    p !== null &&
-    (!Number.isInteger(p) || p < 30 || p > 220)
-  ) {
-    return say("Enter a pulse from 30 to 220.");
+  if (!Number.isInteger(d) || d < 30 || d > 200 || d >= s) {
+    return say("Check the diastolic value. It must be 30–200 and lower than systolic.");
   }
 
   const b = $("save");
-
   b.disabled = true;
   b.textContent = "Saving…";
 
@@ -406,7 +375,6 @@ $("reading-form").onsubmit = async e => {
       {
         systolic: s,
         diastolic: d,
-        pulse: p,
         note: $("note").value.trim(),
         createdAt: serverTimestamp(),
         createdBy: user.uid
@@ -414,14 +382,14 @@ $("reading-form").onsubmit = async e => {
     );
 
     $("reading-form").reset();
-    say("Reading saved.");
+    say("Your reading has been saved.");
 
   } catch (e) {
     err(e);
 
   } finally {
     b.disabled = false;
-    b.textContent = "SAVE MY BP";
+    b.innerHTML = 'Save reading <span>→</span>';
   }
 };
 
@@ -455,60 +423,56 @@ $("share-form").onsubmit = async e => {
     );
 
     $("share-form").reset();
-    say("View access granted.");
+    say("Read-only access granted.");
 
   } catch (e) {
     err(e);
   }
 };
 
-// Copy user ID
+// Copy account UID
 $("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(user.uid);
-    say("UID copied.");
+    say("Account UID copied.");
   } catch {
-    say("Select and copy your UID.");
+    say("Select and copy your account UID.");
   }
 };
 
-// Export CSV
+// Export CSV without pulse
 $("csv").onclick = () => {
   if (!records.length) {
     return say("No readings to export.");
   }
 
   const rows = [
-    ["Date/time", "Systolic", "Diastolic", "Pulse", "Note"],
+    ["Date/time", "Systolic", "Diastolic", "Note"],
     ...records.map(r => [
       dateText(r.createdAt),
       r.systolic,
       r.diastolic,
-      r.pulse ?? "",
       r.note ?? ""
     ])
   ];
 
   const csv = rows.map(row =>
-    row.map(v =>
-      `"${String(v).replace(/"/g, '""')}"`
-    ).join(",")
+    row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")
   ).join("\r\n");
 
   const a = document.createElement("a");
-
   const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv" })
+    new Blob([csv], { type: "text/csv;charset=utf-8;" })
   );
 
   a.href = url;
-  a.download = "amar-bp-history.csv";
+  a.download = "bp-history.csv";
   a.click();
 
   URL.revokeObjectURL(url);
 };
 
-// Print / save as PDF
+// Print / save PDF without pulse
 $("pdf").onclick = () => {
   if (!records.length) {
     return say("No readings to print.");
@@ -525,32 +489,39 @@ $("pdf").onclick = () => {
       <td>${esc(dateText(r.createdAt))}</td>
       <td>${r.systolic}</td>
       <td>${r.diastolic}</td>
-      <td>${r.pulse ?? "—"}</td>
       <td>${esc(r.note || "")}</td>
     </tr>
   `).join("");
 
   w.document.write(`
-    <title>Amar BP Report</title>
-    <h1>Amar BP Tracker</h1>
-
-    <table border="1" cellpadding="8">
-      <tr>
-        <th>Date & time</th>
-        <th>Systolic</th>
-        <th>Diastolic</th>
-        <th>Pulse</th>
-        <th>Note</th>
-      </tr>
-
-      ${rows}
-    </table>
-
-    <p>Tracking record only; not a diagnosis.</p>
-
-    <script>
-      onload = () => print()
-    <\/script>
+    <!doctype html>
+    <html>
+    <head>
+      <title>BP History Report</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 25px; color: #193c39; }
+        h1 { color: #087f75; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #e5f4ef; }
+      </style>
+    </head>
+    <body>
+      <h1>BP Tracker — Reading History</h1>
+      <p>Personal blood pressure tracking record.</p>
+      <table>
+        <tr>
+          <th>Date & time</th>
+          <th>Systolic</th>
+          <th>Diastolic</th>
+          <th>Note</th>
+        </tr>
+        ${rows}
+      </table>
+      <p>Tracking record only; not a medical diagnosis.</p>
+      <script>window.onload = () => window.print();<\/script>
+    </body>
+    </html>
   `);
 
   w.document.close();
@@ -564,7 +535,7 @@ $("logout").onclick = async () => {
   await signOut(auth);
 };
 
-// Register service worker
+// Service worker
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
     navigator.serviceWorker
@@ -573,10 +544,10 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// Initialize Firebase
+// Firebase initialization
 try {
-  if (firebaseConfig.apiKey === "PASTE_API_KEY") {
-    throw Error("Firebase setup is required. Follow SETUP.md.");
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "PASTE_API_KEY") {
+    throw Error("Firebase setup is required. Check firebase-config.js.");
   }
 
   const app = initializeApp(firebaseConfig);
@@ -588,6 +559,9 @@ try {
     if (u) {
       openApp(u);
     } else {
+      if (stopRead) stopRead();
+      if (stopMembers) stopMembers();
+
       $("auth").hidden = false;
       $("app").hidden = true;
       $("logout").hidden = true;
