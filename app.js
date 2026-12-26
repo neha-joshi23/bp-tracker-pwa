@@ -229,6 +229,7 @@ async function openApp(u) {
   try {
     ownerId = await ownerFor(u.uid);
     isOwner = ownerId === u.uid;
+    $("reading-section").hidden = !isOwner;
 
     const prof = await getDoc(doc(db, "users", ownerId));
     const name = prof.data()?.displayName || "Amar";
