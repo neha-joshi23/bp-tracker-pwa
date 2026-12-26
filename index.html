@@ -1,11 +1,227 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#087f75"><title>Amar BP Tracker</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./styles.css"></head><body><header><div class="brand">♥ <b>Amar BP Tracker</b></div><button id="logout" hidden>Sign out</button></header><main>
-<section id="auth" class="auth"><div class="eyebrow">PRIVATE HEALTH JOURNAL</div><h1>Simple daily BP tracking.</h1><p>Record a reading in seconds. Date and time are saved automatically.</p><div class="panel"><div class="tabs"><button id="login-tab" class="active">Sign in</button><button id="signup-tab">Create account</button></div><form id="auth-form"><label>Email<input id="email" type="email" autocomplete="email" required></label><label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label><button class="primary" id="auth-submit">Sign in</button></form></div></section>
-<section id="app" hidden><div class="welcome"><div><div class="eyebrow">YOUR DAILY CHECK-IN</div><h1 id="greeting">Hii! Amar 👋</h1><p>Please update your BP.</p></div><span class="heart">♥</span></div>
-<div class="metrics"><div class="metric"><small>SYSTOLIC</small><strong id="sys-now">—</strong><small>mmHg</small></div><div class="metric"><small>DIASTOLIC</small><strong id="dia-now">—</strong><small>mmHg</small></div><div class="metric"><small>PULSE</small><strong id="pulse-now">—</strong><small>BPM</small></div></div>
-<div id="status" class="status">No reading yet. Add your first reading below.</div>
-<div class="panel"><div class="eyebrow">NEW READING</div><h2>Update your BP</h2><form id="reading-form"><div class="two"><label>Systolic <small>(top number)</small><input id="systolic" type="number" inputmode="numeric" min="50" max="300" placeholder="120" required></label><label>Diastolic <small>(bottom number)</small><input id="diastolic" type="number" inputmode="numeric" min="30" max="200" placeholder="80" required></label></div><label>Pulse <small>(optional)</small><input id="pulse" type="number" inputmode="numeric" min="30" max="220" placeholder="72"></label><label>Note <small>(optional)</small><input id="note" maxlength="240" placeholder="Anything to remember?"></label><p class="hint">Date and time will be recorded automatically when you save.</p><button class="primary" id="save">SAVE MY BP</button></form></div>
-<div class="panel"><div class="heading"><div><div class="eyebrow">YOUR RECORDS</div><h2>BP history</h2></div><button class="secondary" id="csv">Export CSV</button></div><div id="history" class="history">No readings yet.</div><div class="eyebrow trend-title">RECENT TREND</div><div id="trend" class="trend">Your chart will appear here after you add readings.</div><button class="secondary" id="pdf">Print / Save PDF</button></div>
-<div class="panel" id="sharing"><div class="eyebrow">PRIVATE SHARING</div><h2>Share with a trusted person</h2><p class="muted">Amar can grant read-only access. Ask the other person to create an account and share their account UID with Amar.</p><div class="uid"><b>Your account UID</b><code id="uid"></code><button class="secondary" id="copy">Copy UID</button></div><form id="share-form"><label>Trusted person's account UID<input id="viewer" required minlength="10" placeholder="Paste account UID"></label><button class="primary">Grant view access</button></form><div id="members"></div></div>
-<div class="panel"><div class="eyebrow">REMINDERS</div><h2>Daily BP reminder</h2><p class="muted">For dependable daily alerts, set a repeating reminder in the iPhone Reminders or Clock app. iOS may suspend web apps, so this app cannot guarantee background notifications.</p></div>
-<p class="medical"><b>Health note:</b> This app records readings; it does not diagnose or replace medical care. If a reading is above 180 systolic and/or 120 diastolic, wait at least one minute and measure again. If it remains that high, seek urgent medical guidance. If there is chest pain, shortness of breath, weakness, vision changes or difficulty speaking, call emergency services immediately.</p>
-</section><div id="toast" role="status"></div></main><footer>Personal use · Share only with people you trust</footer><script type="module" src="./app.js"></script></body></html>
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#087f75">
+  <meta name="description" content="A simple personal blood pressure tracking app.">
+  <title>BP Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <span class="brand-icon">♥</span>
+    <span>BP Tracker<small>YOUR HEALTH JOURNAL</small></span>
+  </a>
+  <button id="logout" class="logout-btn" hidden>Sign out</button>
+</header>
+
+<main>
+  <!-- Authentication -->
+  <section id="auth" class="auth-screen">
+    <div class="auth-intro">
+      <div class="eyebrow">YOUR PERSONAL HEALTH JOURNAL</div>
+      <h1>Take a moment.<br><span>Check your BP.</span></h1>
+      <p>A simple, private way to record and follow your blood pressure readings.</p>
+    </div>
+
+    <div class="card auth-card">
+      <div class="tabs">
+        <button type="button" id="login-tab" class="active">Sign in</button>
+        <button type="button" id="signup-tab">Create account</button>
+      </div>
+
+      <form id="auth-form">
+        <label>Email address
+          <input id="email" type="email" autocomplete="email"
+            placeholder="you@example.com" required>
+        </label>
+
+        <label>Password
+          <input id="password" type="password" minlength="8"
+            autocomplete="current-password" placeholder="At least 8 characters" required>
+        </label>
+
+        <button class="primary-btn" id="auth-submit" type="submit">Sign in</button>
+      </form>
+
+      <p class="small-muted">Your account is private. Only people you authorise can view your readings.</p>
+    </div>
+  </section>
+
+  <!-- Main app -->
+  <section id="app" hidden>
+
+    <section class="welcome">
+      <div>
+        <div class="eyebrow">YOUR DAILY CHECK-IN</div>
+        <h1 id="greeting">Hello! 👋</h1>
+        <p>Here's your blood pressure overview.</p>
+      </div>
+      <div class="welcome-icon">♥</div>
+    </section>
+
+    <!-- Latest reading -->
+    <section class="card latest-card">
+      <div class="section-top">
+        <div>
+          <div class="eyebrow">LATEST READING</div>
+          <h2>Your blood pressure</h2>
+        </div>
+        <span class="live-dot">● Updated live</span>
+      </div>
+
+      <div class="bp-display">
+        <div class="bp-number">
+          <strong id="sys-now">—</strong>
+          <span>Systolic</span>
+        </div>
+        <div class="bp-divider">/</div>
+        <div class="bp-number">
+          <strong id="dia-now">—</strong>
+          <span>Diastolic</span>
+        </div>
+        <span class="bp-unit">mmHg</span>
+      </div>
+
+      <div id="status" class="status">
+        No reading yet. Add your first reading below.
+      </div>
+      <p class="last-updated" id="last-updated">No reading recorded yet</p>
+    </section>
+
+    <!-- Add reading -->
+    <section class="card form-card">
+      <div class="eyebrow">DAILY RECORD</div>
+      <h2>Add a new reading</h2>
+      <p class="section-description">Enter the two numbers shown on your BP monitor.</p>
+
+      <form id="reading-form">
+        <div class="reading-inputs">
+          <label class="reading-field">
+            <span>Systolic</span>
+            <small>Top number</small>
+            <div class="input-wrap">
+              <input id="systolic" type="number" inputmode="numeric"
+                min="50" max="300" placeholder="120" required>
+            </div>
+            <small class="field-unit">mmHg</small>
+          </label>
+
+          <label class="reading-field">
+            <span>Diastolic</span>
+            <small>Bottom number</small>
+            <div class="input-wrap">
+              <input id="diastolic" type="number" inputmode="numeric"
+                min="30" max="200" placeholder="80" required>
+            </div>
+            <small class="field-unit">mmHg</small>
+          </label>
+        </div>
+
+        <label class="note-label">Add a note <span>(optional)</span>
+          <input id="note" type="text" maxlength="240"
+            placeholder="E.g. after breakfast, feeling relaxed...">
+        </label>
+
+        <div class="save-info">
+          <span>◷</span>
+          Date and time are saved automatically.
+        </div>
+
+        <button class="primary-btn save-btn" id="save" type="submit">
+          Save reading
+          <span>→</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- History -->
+    <section class="card history-card">
+      <div class="section-top">
+        <div>
+          <div class="eyebrow">YOUR RECORDS</div>
+          <h2>Reading history</h2>
+        </div>
+        <button class="text-btn" id="csv" type="button">Export CSV</button>
+      </div>
+
+      <div id="history" class="history">
+        No readings yet.
+      </div>
+
+      <div class="trend-section">
+        <div class="eyebrow">RECENT TREND</div>
+        <h3>Your readings over time</h3>
+        <div class="chart-legend">
+          <span><i class="legend-sys"></i> Systolic</span>
+          <span><i class="legend-dia"></i> Diastolic</span>
+        </div>
+        <div id="trend" class="trend">
+          Your chart will appear here after you add readings.
+        </div>
+      </div>
+
+      <button class="secondary-btn export-pdf" id="pdf" type="button">
+        Print / Save as PDF
+      </button>
+    </section>
+
+    <!-- Sharing -->
+    <section class="card sharing-card" id="sharing">
+      <div class="eyebrow">PRIVATE SHARING</div>
+      <h2>Share your readings</h2>
+      <p class="section-description">
+        Give a trusted person read-only access to your BP history.
+      </p>
+
+      <div class="uid-box">
+        <span>Your account UID</span>
+        <code id="uid"></code>
+        <button type="button" class="secondary-btn" id="copy">Copy UID</button>
+      </div>
+
+      <form id="share-form">
+        <label>Trusted person's account UID
+          <input id="viewer" required minlength="10"
+            placeholder="Paste their account UID">
+        </label>
+        <button class="primary-btn" type="submit">Grant view access</button>
+      </form>
+
+      <div id="members"></div>
+    </section>
+
+    <!-- Reminder -->
+    <section class="card reminder-card">
+      <div class="reminder-icon">◷</div>
+      <div>
+        <h3>Daily BP reminder</h3>
+        <p>Set a repeating reminder on your iPhone so you don't miss your daily check-in.</p>
+        <small>Use the Reminders or Clock app for dependable alerts.</small>
+      </div>
+    </section>
+
+    <p class="medical">
+      <strong>Health information:</strong> This app stores readings and does not diagnose
+      or replace medical advice. A reading above 180 systolic and/or 120 diastolic
+      should be repeated after at least one minute. If it remains that high, seek
+      urgent medical guidance. If there is chest pain, shortness of breath, weakness,
+      vision changes or difficulty speaking, call emergency services immediately.
+    </p>
+
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</main>
+
+<footer>Made for simple, private BP tracking · Share only with people you trust</footer>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
