@@ -226,58 +226,70 @@ async function openApp(u) {
   $("logout").hidden = false;
   $("uid").textContent = u.uid;
 
-  try {
-    ownerId = await ownerFor(u.uid);
-    isOwner = ownerId === u.uid;
-    $("reading-section").hidden = !isOwner;
 
-    const prof = await getDoc(doc(db, "users", ownerId));
-    const name = prof.data()?.displayName || "Amar";
+try {
+  ownerId = await ownerFor(u.uid);
+  isOwner = ownerId === u.uid;
 
-    $("greeting").textContent = `Hello, ${name}! 👋`;
-    $("sharing").hidden = !isOwner;
+  // Show or hide owner-only sections safely
+  const readingSection = $("reading-section");
+  const sharingSection = $("sharing");
 
-    if (stopRead) stopRead();
+  if (readingSection) {
+    readingSection.hidden = !isOwner;
+  }
 
-    stopRead = onSnapshot(
-      query(
-        collection(db, "users", ownerId, "readings"),
-        orderBy("createdAt", "desc")
-      ),
-      draw,
+  if (sharingSection) {
+    sharingSection.hidden = !isOwner;
+  }
+
+  const prof = await getDoc(doc(db, "users", ownerId));
+  const name = prof.data()?.displayName || "Amar";
+
+  $("greeting").textContent = `Hello, ${name}! 👋`;
+
+  if (stopRead) stopRead();
+
+  stopRead = onSnapshot(
+    query(
+      collection(db, "users", ownerId, "readings"),
+      orderBy("createdAt", "desc")
+    ),
+    draw,
+    err
+  );
+
+  if (stopMembers) stopMembers();
+
+  if (isOwner) {
+    stopMembers = onSnapshot(
+      collection(db, "users", ownerId, "members"),
+      snap => {
+        $("members").innerHTML = snap.docs.map(x => `
+          <div class="history-row">
+            <span>${esc(x.id)}</span>
+            <button type="button" class="secondary-btn revoke"
+              data-id="${esc(x.id)}">
+              Remove access
+            </button>
+          </div>
+        `).join("");
+
+        document.querySelectorAll(".revoke").forEach(b => {
+          b.onclick = () => removeViewer(b.dataset.id);
+        });
+      },
       err
     );
-
-    if (stopMembers) stopMembers();
-
-    if (isOwner) {
-      stopMembers = onSnapshot(
-        collection(db, "users", ownerId, "members"),
-        snap => {
-          $("members").innerHTML = snap.docs.map(x => `
-            <div class="history-row">
-              <span>${esc(x.id)}</span>
-              <button type="button" class="secondary-btn revoke"
-                data-id="${esc(x.id)}">
-                Remove access
-              </button>
-            </div>
-          `).join("");
-
-          document.querySelectorAll(".revoke").forEach(b => {
-            b.onclick = () => removeViewer(b.dataset.id);
-          });
-        },
-        err
-      );
-    } else {
-      $("members").textContent = "Read-only access is enabled.";
-    }
-
-  } catch (e) {
-    err(e);
-    await signOut(auth);
+  } else {
+    $("members").textContent = "Read-only access is enabled.";
   }
+
+} catch (e) {
+  err(e);
+  await signOut(auth);
+}
+
 }
 
 // Remove viewer access
