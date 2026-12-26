@@ -619,6 +619,55 @@ input:focus {
   margin-bottom: 6px;
 }
 
+
+/* My BP Tracker — iPhone refinements */
+
+html {
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+input {
+  font-size: 16px;
+}
+
+.primary-btn,
+.primary {
+  min-height: 50px;
+}
+
+.card,
+.panel {
+  -webkit-backface-visibility: hidden;
+}
+
+@media (max-width: 480px) {
+  main {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .card,
+  .panel {
+    border-radius: 18px;
+  }
+
+  input,
+  button {
+    border-radius: 11px;
+  }
+}
+
 .reminder-card small {
   color: var(--muted);
   font-size: 10px;
