@@ -393,6 +393,7 @@ $("reading-form").onsubmit = async e => {
   }
 };
 
+
 // Share access with viewer
 $("share-form").onsubmit = async e => {
   e.preventDefault();
@@ -401,34 +402,32 @@ $("share-form").onsubmit = async e => {
 
   if (!isOwner) return;
 
-  if (uid === user.uid) {
-    return say("You cannot share with yourself.");
+  if (!uid || uid === user.uid) {
+    return say("Enter a valid UID belonging to another account.");
   }
 
   try {
-    const v = await getDoc(doc(db, "users", uid));
-
-    if (!v.exists()) {
-      return say("Ask the person to create an account first.");
-    }
-
+    // First grant membership on the owner's profile.
     await setDoc(
       doc(db, "users", ownerId, "members", uid),
       { createdAt: serverTimestamp() }
     );
 
+    // Then register the owner's profile in the viewer's account.
     await setDoc(
       doc(db, "users", uid, "sharedWithMe", ownerId),
       { createdAt: serverTimestamp() }
     );
 
     $("share-form").reset();
-    say("Read-only access granted.");
+    say("Read-only access granted successfully.");
 
   } catch (e) {
+    console.error("Sharing error:", e);
     err(e);
   }
 };
+
 
 // Copy account UID
 $("copy").onclick = async () => {
