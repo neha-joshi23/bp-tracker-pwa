@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function owner(uid){return signedIn() && request.auth.uid == uid;}
+  function viewer(uid){return signedIn() && exists(/databases/$(database)/documents/users/$(uid)/members/$(request.auth.uid));}
+  match /users/{uid}{
+   allow read: if owner(uid) || viewer(uid);
+   allow create,update: if owner(uid);
+   allow delete: if false;
+   match /readings/{rid}{
+    allow read: if owner(uid) || viewer(uid);
+    allow create: if owner(uid)
+      && request.resource.data.keys().hasOnly(['systolic','diastolic','pulse','note','createdAt','createdBy'])
+      && request.resource.data.systolic is int && request.resource.data.systolic >= 50 && request.resource.data.systolic <= 300
+      && request.resource.data.diastolic is int && request.resource.data.diastolic >= 30 && request.resource.data.diastolic <= 200
+      && request.resource.data.diastolic < request.resource.data.systolic
+      && (request.resource.data.pulse == null || (request.resource.data.pulse is int && request.resource.data.pulse >= 30 && request.resource.data.pulse <= 220))
+      && request.resource.data.note is string && request.resource.data.note.size() <= 240
+      && request.resource.data.createdBy == request.auth.uid;
+    allow update,delete: if false;
+   }
+   match /members/{viewerUid}{
+    allow read: if owner(uid);
+    allow create,delete: if owner(uid) && viewerUid != uid;
+    allow update: if false;
+   }
+   match /sharedWithMe/{ownerUid}{
+    allow read: if signedIn() && request.auth.uid == uid;
+    allow create,delete: if signedIn() && request.auth.uid == ownerUid
+      && exists(/databases/$(database)/documents/users/$(ownerUid)/members/$(uid));
+    allow update: if false;
+   }
+  }
+ }
+}
